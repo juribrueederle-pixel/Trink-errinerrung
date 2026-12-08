@@ -1,0 +1,6 @@
+{
+  "name": "Trinkzeit",
+  "description": "Schlichte Trink-Erinnerungs-App mit anpassbarem Intervall, Bestätigung auf einen Klick und Tagesübersicht ohne Mengenangaben.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
