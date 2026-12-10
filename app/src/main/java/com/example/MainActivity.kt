@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
           onConfirmDrink = viewModel::onConfirmDrink,
           onToggleReminders = viewModel::onToggleReminders,
           onSelectInterval = viewModel::onSelectInterval,
+          onSendTestNotification = viewModel::onSendTestNotification,
         )
       }
     }

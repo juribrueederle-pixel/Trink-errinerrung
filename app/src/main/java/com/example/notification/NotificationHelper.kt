@@ -20,8 +20,6 @@ object NotificationHelper {
   const val NOTIFICATION_ID = 1001
   const val ACTION_DRINK_REMINDER = "com.example.ACTION_DRINK_REMINDER"
   const val ACTION_CONFIRM_DRANK = "com.example.ACTION_CONFIRM_DRANK"
-  private const val WEAR_BRIDGE_TAG = "trinkzeit_drink_reminder"
-  private const val WEAR_DISMISSAL_ID = "trinkzeit_reminder_sync"
   private const val PURPLE_ACCENT_COLOR = 0xFFA855F7.toInt()
 
   fun createNotificationChannel(context: Context) {
@@ -51,9 +49,16 @@ object NotificationHelper {
     }
   }
 
-  fun showDrinkReminderNotification(context: Context) {
+  fun showDrinkReminderNotification(
+    context: Context,
+    nowMillis: Long = System.currentTimeMillis(),
+  ) {
     if (!hasNotificationPermission(context)) return
     createNotificationChannel(context)
+
+    val notificationManager = NotificationManagerCompat.from(context)
+    // Remove previous reminder so Wear OS / Galaxy Watch always treats this as a fresh alert
+    notificationManager.cancelAll()
 
     val openAppIntent =
       Intent(context, MainActivity::class.java).apply {
@@ -94,11 +99,11 @@ object NotificationHelper {
 
     val wearableExtender =
       NotificationCompat.WearableExtender()
-        .setBridgeTag(WEAR_BRIDGE_TAG)
-        .setDismissalId(WEAR_DISMISSAL_ID)
+        .setDismissalId("trinkzeit_$nowMillis")
 
     val title = context.getString(R.string.notification_title)
     val body = context.getString(R.string.notification_body)
+    val uniqueNotificationId = ((nowMillis / 1000L) % Int.MAX_VALUE).toInt().coerceAtLeast(1001)
 
     val notification =
       NotificationCompat.Builder(context, CHANNEL_ID)
@@ -107,6 +112,8 @@ object NotificationHelper {
         .setContentTitle(title)
         .setContentText(body)
         .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        .setWhen(nowMillis)
+        .setShowWhen(true)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setCategory(NotificationCompat.CATEGORY_REMINDER)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -119,10 +126,10 @@ object NotificationHelper {
         .extend(wearableExtender)
         .build()
 
-    NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+    notificationManager.notify(uniqueNotificationId, notification)
   }
 
   fun cancelReminderNotification(context: Context) {
-    NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+    NotificationManagerCompat.from(context).cancelAll()
   }
 }

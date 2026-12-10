@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -7,7 +8,6 @@ import com.example.data.HydrationRepository
 import com.example.data.HydrationState
 import com.example.notification.NotificationHelper
 import com.example.notification.ReminderScheduler
-import android.content.Context
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,6 +20,7 @@ data class TrinkzeitUiState(
   val hydration: HydrationState = HydrationState(),
   val nowMillis: Long = System.currentTimeMillis(),
   val confirmCounterPulse: Int = 0,
+  val canScheduleExactAlarms: Boolean = true,
 )
 
 class TrinkzeitViewModel(
@@ -30,19 +31,25 @@ class TrinkzeitViewModel(
 
   private val clockMillis = MutableStateFlow(System.currentTimeMillis())
   private val confirmPulse = MutableStateFlow(0)
+  private val exactAlarmAllowed = MutableStateFlow(scheduler.canScheduleExactAlarms())
 
   val uiState: StateFlow<TrinkzeitUiState> =
-    combine(repository.state, clockMillis, confirmPulse) { hydration, now, pulse ->
+    combine(repository.state, clockMillis, confirmPulse, exactAlarmAllowed) {
+        hydration,
+        now,
+        pulse,
+        canExact ->
         TrinkzeitUiState(
           hydration = hydration,
           nowMillis = now,
           confirmCounterPulse = pulse,
+          canScheduleExactAlarms = canExact,
         )
       }
       .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = TrinkzeitUiState(),
+        initialValue = TrinkzeitUiState(canScheduleExactAlarms = scheduler.canScheduleExactAlarms()),
       )
 
   init {
@@ -70,7 +77,18 @@ class TrinkzeitViewModel(
   fun onResume() {
     viewModelScope.launch {
       clockMillis.value = System.currentTimeMillis()
-      repository.ensureTodayNormalized()
+      val exactNow = scheduler.canScheduleExactAlarms()
+      exactAlarmAllowed.value = exactNow
+      val state = repository.ensureTodayNormalized()
+      if (state.isRemindersActive && state.nextReminderAtMillis != null) {
+        val now = System.currentTimeMillis()
+        if (state.nextReminderAtMillis > now) {
+          scheduler.scheduleNextReminder(state.nextReminderAtMillis)
+        } else {
+          val refreshed = repository.setRemindersActive(true, now)
+          refreshed.nextReminderAtMillis?.let { scheduler.scheduleNextReminder(it) }
+        }
+      }
     }
   }
 
@@ -118,6 +136,10 @@ class TrinkzeitViewModel(
         }
       }
     }
+  }
+
+  fun onSendTestNotification() {
+    NotificationHelper.showDrinkReminderNotification(appContext)
   }
 
   companion object {

@@ -37,4 +37,11 @@
     <string name="notification_action_drank">Habe getrunken</string>
     <string name="feedback_confirmed">Super! Timer für nächste Erinnerung neu gestartet.</string>
     <string name="reset_day_cd">Tageszähler zurücksetzen</string>
+    <string name="exact_alarm_banner_title">Pünktliche Erinnerungen erlauben</string>
+    <string name="exact_alarm_banner_body">Damit Erinnerungen im Alltag nicht durch Energiesparmodus verzögert werden, erlaube „Wecker &amp; Erinnerungen“.</string>
+    <string name="exact_alarm_banner_action">Erlauben</string>
+    <string name="watch_test_title">Handy &amp; Watch testen</string>
+    <string name="watch_test_subtitle">Prüfe sofort, ob deine Galaxy Watch vibriert</string>
+    <string name="watch_test_action">Test senden</string>
+    <string name="feedback_test_sent">Test-Erinnerung gesendet – prüfe Handy &amp; Watch.</string>
 </resources>

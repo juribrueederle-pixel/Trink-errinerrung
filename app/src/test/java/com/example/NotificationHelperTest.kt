@@ -21,25 +21,24 @@ import org.robolectric.annotation.Config
 class NotificationHelperTest {
 
   @Test
-  fun `reminder notification is bridged to Wear OS with inline confirm action`() {
+  fun `reminder notification is bridged to Wear OS with fresh dismissal ID and confirm action`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val shadowApp = shadowOf(context as android.app.Application)
     shadowApp.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
 
-    NotificationHelper.showDrinkReminderNotification(context)
+    val fixedTime = 1_700_000_000_000L
+    NotificationHelper.showDrinkReminderNotification(context, nowMillis = fixedTime)
 
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    val posted = shadowOf(manager).getNotification(NotificationHelper.NOTIFICATION_ID)
+    val posted = shadowOf(manager).allNotifications.firstOrNull()
     assertNotNull(posted)
     posted!!
 
-    // Must NOT be local-only so Wear OS / Galaxy Watch receives it automatically
     assertFalse(NotificationCompat.getLocalOnly(posted))
     assertEquals(Notification.VISIBILITY_PUBLIC, posted.visibility)
 
     val wearableExtender = NotificationCompat.WearableExtender(posted)
-    assertEquals("trinkzeit_drink_reminder", wearableExtender.bridgeTag)
-    assertEquals("trinkzeit_reminder_sync", wearableExtender.dismissalId)
+    assertEquals("trinkzeit_$fixedTime", wearableExtender.dismissalId)
 
     assertTrue(posted.actions.isNotEmpty())
     assertEquals(

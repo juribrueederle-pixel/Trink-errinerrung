@@ -114,6 +114,7 @@ fun TrinkzeitScreen(
   onConfirmDrink: () -> Unit,
   onToggleReminders: (Boolean) -> Unit,
   onSelectInterval: (Int) -> Unit,
+  onSendTestNotification: () -> Unit,
 ) {
   val context = LocalContext.current
   val haptics = LocalHapticFeedback.current
@@ -140,6 +141,37 @@ fun TrinkzeitScreen(
   }
 
   val feedbackMsg = stringResource(R.string.feedback_confirmed)
+  val testSentMsg = stringResource(R.string.feedback_test_sent)
+
+  val openExactAlarmSettings: () -> Unit = {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val intent =
+        Intent(
+          Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+          Uri.parse("package:${context.packageName}"),
+        )
+      runCatching { context.startActivity(intent) }.onFailure {
+        val fallback =
+          Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+          )
+        context.startActivity(fallback)
+      }
+    }
+  }
+
+  val sendTestWithFeedback: () -> Unit = {
+    if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    } else {
+      onSendTestNotification()
+      scope.launch {
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(testSentMsg)
+      }
+    }
+  }
 
   Box(modifier = Modifier.fillMaxSize()) {
     AmbientGlassBackdrop(isActive = uiState.hydration.isRemindersActive)
@@ -217,6 +249,16 @@ fun TrinkzeitScreen(
             )
           }
 
+          AnimatedVisibility(
+            visible =
+              hasNotificationPermission &&
+                uiState.hydration.isRemindersActive &&
+                !uiState.canScheduleExactAlarms &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+          ) {
+            ExactAlarmPermissionCard(onRequestExactAlarm = openExactAlarmSettings)
+          }
+
           if (isWide) {
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -231,6 +273,7 @@ fun TrinkzeitScreen(
                   hydration = uiState.hydration,
                   nowMillis = uiState.nowMillis,
                 )
+                WatchTestCard(onTestClick = sendTestWithFeedback)
               }
               Column(
                 modifier = Modifier.weight(0.9f),
@@ -304,6 +347,8 @@ fun TrinkzeitScreen(
               selectedInterval = uiState.hydration.intervalMinutes,
               onSelectInterval = onSelectInterval,
             )
+
+            WatchTestCard(onTestClick = sendTestWithFeedback)
           }
 
           Spacer(modifier = Modifier.height(8.dp))
@@ -406,6 +451,109 @@ private fun NotificationPermissionCard(
             else stringResource(R.string.permission_banner_action),
           style = MaterialTheme.typography.labelLarge,
           color = LavenderBright,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun ExactAlarmPermissionCard(onRequestExactAlarm: () -> Unit) {
+  GlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = stringResource(R.string.exact_alarm_banner_title),
+          style = MaterialTheme.typography.titleMedium,
+          color = AmberNotice,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+          text = stringResource(R.string.exact_alarm_banner_body),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Spacer(modifier = Modifier.width(12.dp))
+      TextButton(
+        onClick = onRequestExactAlarm,
+        modifier = Modifier.minimumInteractiveComponentSize().testTag("exact_alarm_button"),
+      ) {
+        Text(
+          text = stringResource(R.string.exact_alarm_banner_action),
+          style = MaterialTheme.typography.labelLarge,
+          color = LavenderBright,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun WatchTestCard(onTestClick: () -> Unit) {
+  GlassCard(
+    modifier =
+      Modifier.fillMaxWidth()
+        .clip(RoundedCornerShape(22.dp))
+        .clickable(onClick = onTestClick)
+        .testTag("watch_test_button"),
+    cornerRadius = 22.dp,
+  ) {
+    Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .minimumInteractiveComponentSize()
+          .padding(horizontal = 20.dp, vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Row(
+        modifier = Modifier.weight(1f),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Box(
+          modifier =
+            Modifier.size(40.dp)
+              .clip(CircleShape)
+              .background(Color.White.copy(alpha = 0.06f)),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Watch,
+            contentDescription = null,
+            tint = LavenderBright,
+            modifier = Modifier.size(20.dp),
+          )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+          Text(
+            text = stringResource(R.string.watch_test_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MistWhite,
+          )
+          Text(
+            text = stringResource(R.string.watch_test_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+      Spacer(modifier = Modifier.width(8.dp))
+      Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = VioletPrimary.copy(alpha = 0.18f),
+        border = BorderStroke(1.dp, LavenderBright.copy(alpha = 0.36f)),
+      ) {
+        Text(
+          text = stringResource(R.string.watch_test_action),
+          style = MaterialTheme.typography.labelLarge,
+          color = LavenderBright,
+          modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
       }
     }
